@@ -20,6 +20,15 @@ public enum ArchiveUsageMode
     ArchiveOnly = 2
 }
 
+public enum NSFWCollectionVisibility
+{
+    /// <summary>私密收藏。</summary>
+    Private = 0,
+
+    /// <summary>公开收藏。</summary>
+    Public = 1
+}
+
 public class PluginConfiguration : BasePluginConfiguration
 {
     public TranslationPreferenceType TranslationPreference { get; set; } = TranslationPreferenceType.Chinese;
@@ -47,6 +56,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool ReportPlaybackStatusToBangumi { get; set; } = true;
 
     public bool SkipNSFWPlaybackReport { get; set; } = true;
+
+    /// <summary>
+    /// 未忽略 NSFW 内容时，同步到 Bangumi 的收藏可见性。默认私密。
+    /// </summary>
+    public NSFWCollectionVisibility NSFWVisibility { get; set; } = NSFWCollectionVisibility.Private;
 
     public bool ReportManualStatusChangeToBangumi { get; set; } = false;
 

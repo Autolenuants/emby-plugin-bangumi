@@ -343,6 +343,13 @@
                         <div class="fieldDescription">被 Emby 判定为 NSFW 的条目，不自动上报播放状态，避免在 Bangumi 留下记录。</div>
                     </div>
                 </div>
+                <div class="selectContainer">
+                    <select id="NSFWVisibility" is="emby-select" label="NSFW 内容收藏可见性">
+                        <option value="Private">私密</option>
+                        <option value="Public">公开</option>
+                    </select>
+                    <div class="fieldDescription">未勾选忽略 NSFW 时生效，控制同步到 Bangumi 的收藏是否设为私密。</div>
+                </div>
             </div>
 
             <!-- ==================== 网络 ==================== -->

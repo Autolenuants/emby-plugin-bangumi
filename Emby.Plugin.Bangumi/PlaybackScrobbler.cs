@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Emby.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Logging;
 using Emby.Plugin.Bangumi.Model;
 using Emby.Plugin.Bangumi.OAuth;
 using MediaBrowser.Controller.Entities;
@@ -161,12 +162,40 @@ public class PlaybackScrobbler : IServerEntryPoint
             }
         }
 
+        var ratingLevel = item.OfficialRating is null ? null : _localizationManager.GetRatingLevel(item.OfficialRating);
+        if (ratingLevel == null)
+            foreach (var parent in item.GetParents())
+            {
+                if (parent.OfficialRating == null) continue;
+
+                if (int.TryParse(parent.OfficialRating, out var digitalRating))
+                {
+                    // Brazil rating has digital rating level, up to 18 is not NSFW
+                    ratingLevel = digitalRating >= 18 ? RatingNSFW : 0;
+                    break;
+                }
+
+                ratingLevel = _localizationManager.GetRatingLevel(parent.OfficialRating);
+                if (ratingLevel != null) break;
+            }
+
+        var isNsfw = ratingLevel != null && ratingLevel >= RatingNSFW;
+        if (isNsfw && Configuration.SkipNSFWPlaybackReport)
+        {
+            _log.Info($"item #{item.Name} has rating {ratingLevel} marked as NSFW, skipped");
+            PluginLog.Write("打格子", $"跳过 NSFW 条目：{item.Name}");
+            return;
+        }
+
+        var markPrivate = isNsfw && Configuration.NSFWVisibility == NSFWCollectionVisibility.Private;
+        var privateTag = markPrivate ? "，私密" : string.Empty;
+
         try
         {
             if (item is Book)
             {
                 _log.Info($"report subject #{episodeId} status {CollectionType.Watched} to bangumi");
-                await _api.UpdateCollectionStatus(_user.AccessToken, episodeId, played ? CollectionType.Watched : CollectionType.Watching, CancellationToken.None);
+                await _api.UpdateCollectionStatus(_user.AccessToken, episodeId, played ? CollectionType.Watched : CollectionType.Watching, CancellationToken.None, markPrivate);
             }
             else
             {
@@ -177,35 +206,13 @@ public class PlaybackScrobbler : IServerEntryPoint
                         subjectId = episode.ParentId;
                 }
 
-                var ratingLevel = item.OfficialRating is null ? null : _localizationManager.GetRatingLevel(item.OfficialRating);
-                if (ratingLevel == null)
-                    foreach (var parent in item.GetParents())
-                    {
-                        if (parent.OfficialRating == null) continue;
-
-                        if (int.TryParse(parent.OfficialRating, out var digitalRating))
-                        {
-                            // Brazil rating has digital rating level, up to 18 is not NSFW
-                            ratingLevel = digitalRating >= 18 ? RatingNSFW : 0;
-                            break;
-                        }
-
-                        ratingLevel = _localizationManager.GetRatingLevel(parent.OfficialRating);
-                        if (ratingLevel != null) break;
-                    }
-
-                if (ratingLevel != null && ratingLevel >= RatingNSFW && Configuration.SkipNSFWPlaybackReport)
-                {
-                    _log.Info($"item #{item.Name} has rating {ratingLevel} marked as NSFW, skipped");
-                    return;
-                }
-
                 var status = played ? CollectionType.Watched : CollectionType.Watching;
                 _log.Info($"report episode #{episodeId} status {status} to bangumi");
                 await _api.UpdateEpisodeStatus(_user.AccessToken, episodeId, played ? EpisodeCollectionType.Watched : EpisodeCollectionType.Default, CancellationToken.None);
             }
 
             _log.Info("report completed");
+            PluginLog.Write("打格子", $"同步成功：{item.Name} → {(played ? "看过" : "在看")}{privateTag}");
         }
         catch (Exception e)
         {
@@ -214,19 +221,22 @@ public class PlaybackScrobbler : IServerEntryPoint
                 try
                 {
                     _log.Info($"report subject #{subjectId} status {CollectionType.Watching} to bangumi");
-                    await _api.UpdateCollectionStatus(_user.AccessToken, subjectId, CollectionType.Watching, CancellationToken.None);
+                    await _api.UpdateCollectionStatus(_user.AccessToken, subjectId, CollectionType.Watching, CancellationToken.None, markPrivate);
 
                     _log.Info($"report episode #{episodeId} status {EpisodeCollectionType.Watched} to bangumi");
                     await _api.UpdateEpisodeStatus(_user.AccessToken, episodeId, played ? EpisodeCollectionType.Watched : EpisodeCollectionType.Default, CancellationToken.None);
+                    PluginLog.Write("打格子", $"同步成功：{item.Name} → 看过{privateTag}");
                 }
                 catch (Exception e2)
                 {
                     _log.Error($"report playback status failed, err: {e2}");
+                    PluginLog.Write("打格子", $"同步失败：{item.Name}（{e2.Message}）", false);
                 }
             }
             else
             {
                 _log.Error($"report playback status failed, err: {e}");
+                PluginLog.Write("打格子", $"同步失败：{item.Name}（{e.Message}）", false);
             }
         }
 
@@ -244,7 +254,8 @@ public class PlaybackScrobbler : IServerEntryPoint
                     if (epList.Data.All(ep => ep.Type == EpisodeCollectionType.Watched))
                     {
                         _log.Info($"report subject #{subjectId} status {CollectionType.Watched} to bangumi");
-                        await _api.UpdateCollectionStatus(_user.AccessToken, subjectId, CollectionType.Watched, CancellationToken.None);
+                        await _api.UpdateCollectionStatus(_user.AccessToken, subjectId, CollectionType.Watched, CancellationToken.None, markPrivate);
+                        PluginLog.Write("打格子", $"整部已标记为看过：{item.Name}（条目 #{subjectId}{privateTag}）");
                     }
                 }
             }
