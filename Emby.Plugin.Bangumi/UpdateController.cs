@@ -297,12 +297,14 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
     /// </summary>
     private static HttpClient CreateUpdateHttpClient(TimeSpan timeout)
     {
-        var proxy = ProxySettings.Parse(Plugin.Instance?.Configuration?.ProxyServerUrl);
+        var config = Plugin.Instance?.Configuration;
+        var proxy = ProxySettings.Parse(config?.ProxyServerUrl);
+        var useSystemProxy = !proxy.HasProxy && (config?.UseSystemProxy ?? false);
         var handler = new HttpClientHandler
         {
             AllowAutoRedirect = true,
-            UseProxy = proxy.HasProxy,
-            Proxy = proxy.CreateWebProxy()
+            UseProxy = proxy.HasProxy || useSystemProxy,
+            Proxy = proxy.HasProxy ? proxy.CreateWebProxy() : null
         };
 
         var client = new HttpClient(handler, true) { Timeout = timeout };

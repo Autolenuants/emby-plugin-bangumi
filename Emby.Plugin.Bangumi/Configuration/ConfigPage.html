@@ -252,6 +252,10 @@
                                 class="emby-input"
                                 id="OAuthAppId"
                                 type="text"
+                                autocomplete="off"
+                                spellcheck="false"
+                                data-lpignore="true"
+                                data-1p-ignore
                                 placeholder="留空使用默认应用，例如 bgm1234567890abcdef" />
                         </div>
                         <div class="inputContainer">
@@ -260,6 +264,10 @@
                                 class="emby-input"
                                 id="OAuthAppSecret"
                                 type="password"
+                                autocomplete="new-password"
+                                spellcheck="false"
+                                data-lpignore="true"
+                                data-1p-ignore
                                 placeholder="留空使用默认应用" />
                         </div>
                     </div>
@@ -357,6 +365,15 @@
                         示例：<code>http://127.0.0.1:7890</code>。
                         <strong>若 Emby 跑在 Docker 里，127.0.0.1 指容器自身，请改成宿主机 IP 与代理端口；</strong>
                         并填代理的端口（HTTP 一般为 7890，SOCKS5 一般为 1080，需写成 <code>socks5://host:port</code>）。
+                    </div>
+                </div>
+                <div class="selectContainer">
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="UseSystemProxy" is="emby-checkbox" type="checkbox" />
+                            <span>继承 Emby 环境变量代理</span>
+                        </label>
+                        <div class="fieldDescription">HTTP 代理服务器地址留空时，跟随 HTTP_PROXY / HTTPS_PROXY 等环境变量或系统默认代理；填写了代理服务器地址时优先使用上方配置。</div>
                     </div>
                 </div>
                 <div class="inputContainer">

@@ -242,12 +242,13 @@ public partial class BangumiApi(OAuthStore store)
         Plugin.ApplyDefaultProxy();
 
         var proxy = ProxySettings.Parse(Configuration.ProxyServerUrl);
+        var useSystemProxy = !proxy.HasProxy && Configuration.UseSystemProxy;
 #pragma warning disable CA2000, CA5399, CA5400
         var handler = new HttpClientHandler
         {
             AllowAutoRedirect = allowAutoRedirect,
-            UseProxy = proxy.HasProxy,
-            Proxy = proxy.CreateWebProxy()
+            UseProxy = proxy.HasProxy || useSystemProxy,
+            Proxy = proxy.HasProxy ? proxy.CreateWebProxy() : null
         };
         if (maxConnectionsPerServer > 0)
             handler.MaxConnectionsPerServer = maxConnectionsPerServer;
