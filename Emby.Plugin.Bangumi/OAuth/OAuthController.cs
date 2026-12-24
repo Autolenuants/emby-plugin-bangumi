@@ -61,8 +61,21 @@ public class SetAccessToken : IReturnVoid
 public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISessionContext sessionContext)
     : IService, IRequiresRequest
 {
-    protected internal const string ApplicationId = "bgm16185f43c213d11c9";
-    protected internal const string ApplicationSecret = "1b28040afd28882aecf23dcdd86be9f7";
+    protected internal const string DefaultApplicationId = "bgm16185f43c213d11c9";
+    protected internal const string DefaultApplicationSecret = "1b28040afd28882aecf23dcdd86be9f7";
+
+    internal static (string AppId, string AppSecret) GetCredentials()
+    {
+        var cfg = Plugin.Instance?.Configuration;
+        var appId = cfg?.OAuthAppId?.Trim();
+        var appSecret = cfg?.OAuthAppSecret?.Trim();
+        if (!string.IsNullOrEmpty(appId) && !string.IsNullOrEmpty(appSecret))
+            return (appId, appSecret);
+        return (DefaultApplicationId, DefaultApplicationSecret);
+    }
+
+    internal static string ApplicationId => GetCredentials().AppId;
+    internal static string ApplicationSecret => GetCredentials().AppSecret;
 
     private static string? _oAuthPath;
 
@@ -168,7 +181,8 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
 
     public void Get(Redirect redirect)
     {
-        _oAuthPath = $"{redirect.prefix}/Bangumi/OAuth";
+        var prefix = (redirect.prefix ?? string.Empty).TrimEnd('/');
+        _oAuthPath = $"{prefix}/Bangumi/OAuth";
         var redirectUri = Uri.EscapeDataString($"{_oAuthPath}?user={redirect.user}");
         var url = $"{BangumiApi.BaseWebsiteUrl}/oauth/authorize?client_id={ApplicationId}&redirect_uri={redirectUri}&response_type=code";
         Request.Response.Redirect(url);

@@ -34,6 +34,16 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string BaseWebsiteUrl { get; set; } = "https://bgm.tv";
 
+    /// <summary>
+    /// 自定义 Bangumi OAuth 应用的 App ID。留空时使用插件内置默认值。
+    /// </summary>
+    public string? OAuthAppId { get; set; }
+
+    /// <summary>
+    /// 自定义 Bangumi OAuth 应用的 App Secret。留空时使用插件内置默认值。
+    /// </summary>
+    public string? OAuthAppSecret { get; set; }
+
     public bool ReportPlaybackStatusToBangumi { get; set; } = true;
 
     public bool SkipNSFWPlaybackReport { get; set; } = true;

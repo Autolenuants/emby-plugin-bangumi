@@ -114,9 +114,3 @@ UpgradeLog*.XML
 
 # MonoDevelop metafiles
 MediaBrowser.Plugins.Anime.userprefs
-
-
-# Emby plugin release DLLs (allow versioned releases under releases/)
-!releases/
-!releases/*/
-!releases/**/*.dll

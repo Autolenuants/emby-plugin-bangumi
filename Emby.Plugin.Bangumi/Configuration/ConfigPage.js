@@ -66,7 +66,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                             if (idx >= 0 && idx < element.options.length) element.selectedIndex = idx;
                         }
                     } else {
-                        element.value = config[configKey];
+                        element.value = config[configKey] == null ? '' : config[configKey];
                     }
                 });
             });
@@ -364,8 +364,39 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             });
         }
 
+        function getOAuthCallbackUrl() {
+            return ApiClient.serverAddress().replace(/\/+$/, '') + '/Bangumi/OAuth';
+        }
+
+        function updateOAuthCallbackPreview() {
+            var el = container.querySelector('#bangumi-oauth-callback-url');
+            if (el) el.textContent = getOAuthCallbackUrl();
+        }
+
+        function copyText(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                return navigator.clipboard.writeText(text);
+            }
+            return new Promise(function (resolve, reject) {
+                var input = document.createElement('textarea');
+                input.value = text;
+                input.style.position = 'fixed';
+                input.style.opacity = '0';
+                document.body.appendChild(input);
+                input.select();
+                try {
+                    document.execCommand('copy') ? resolve() : reject(new Error('copy failed'));
+                } catch (err) {
+                    reject(err);
+                } finally {
+                    document.body.removeChild(input);
+                }
+            });
+        }
+
         function onLoad() {
             window.addEventListener("message", windowMessageHandler);
+            updateOAuthCallbackPreview();
             if (!oauthStateLoaded) {
                 wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo(), loadArchiveStatus(), loadLogs()]));
             } else {
@@ -426,8 +457,24 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             setTimeout(loadLogs, 800);
         });
 
+        container.querySelector('#bangumi-copy-callback-url').addEventListener('click', function (e) {
+            e.preventDefault();
+            var url = getOAuthCallbackUrl();
+            copyText(url).then(function () {
+                Dashboard.alert('已复制回调地址');
+            }, function () {
+                Dashboard.alert({ title: '复制失败', message: '请手动复制：' + url });
+            });
+        });
+
         container.querySelector('#bangumi-oauth-btn').addEventListener('click', function (e) {
             e.preventDefault();
+            var appId = (container.querySelector('#OAuthAppId').value || '').trim();
+            var appSecret = (container.querySelector('#OAuthAppSecret').value || '').trim();
+            if ((appId && !appSecret) || (!appId && appSecret)) {
+                Dashboard.alert({ title: '配置不完整', message: '请同时填写 OAuth App ID 和 App Secret，或两项均留空。' });
+                return;
+            }
             window.open(ApiClient.getUrl('/Bangumi/Redirect?prefix=' + encodeURIComponent(ApiClient.serverAddress()) + '&user=' + ApiClient.getCurrentUserId()));
         });
 
