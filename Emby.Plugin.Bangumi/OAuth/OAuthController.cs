@@ -48,6 +48,7 @@ public class Redirect : IReturnVoid
 public class OAuth : IReturnVoid
 {
     public string code { get; set; } = string.Empty;
+    public string state { get; set; } = string.Empty;
     public string user { get; set; } = string.Empty;
 }
 
@@ -183,8 +184,9 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
     {
         var prefix = (redirect.prefix ?? string.Empty).TrimEnd('/');
         _oAuthPath = $"{prefix}/Bangumi/OAuth";
-        var redirectUri = Uri.EscapeDataString($"{_oAuthPath}?user={redirect.user}");
-        var url = $"{BangumiApi.BaseWebsiteUrl}/oauth/authorize?client_id={ApplicationId}&redirect_uri={redirectUri}&response_type=code";
+        var redirectUri = Uri.EscapeDataString(_oAuthPath);
+        var state = Uri.EscapeDataString(redirect.user ?? string.Empty);
+        var url = $"{BangumiApi.BaseWebsiteUrl}/oauth/authorize?client_id={ApplicationId}&redirect_uri={redirectUri}&response_type=code&state={state}";
         Request.Response.Redirect(url);
     }
 
@@ -209,12 +211,19 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
             return;
         }
 
+        var userId = !string.IsNullOrEmpty(oAuth.state) ? oAuth.state : oAuth.user;
+        if (string.IsNullOrEmpty(userId))
+        {
+            await MakeHtmlResp("Missing user state, please reopen the authorization page");
+            return;
+        }
+
         var formData = new FormUrlEncodedContent([
             new KeyValuePair<string, string>("grant_type", "authorization_code"),
             new KeyValuePair<string, string>("client_id", ApplicationId),
             new KeyValuePair<string, string>("client_secret", ApplicationSecret),
             new KeyValuePair<string, string>("code", oAuth.code),
-            new KeyValuePair<string, string>("redirect_uri", $"{urlPrefix}?user={oAuth.user}")
+            new KeyValuePair<string, string>("redirect_uri", urlPrefix)
         ]);
         using var httpClient = api.GetHttpClient();
         using var response = await httpClient.PostAsync($"{BangumiApi.BaseWebsiteUrl}/oauth/access_token", formData);
@@ -233,7 +242,7 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
             await result.GetProfile(api);
             log.Info($"UserName: {result.NickName}, ProfileUrl: {result.ProfileUrl}");
             store.Load();
-            store.Set(oAuth.user, result);
+            store.Set(userId, result);
             store.Save();
             PluginLog.Write("授权", $"OAuth 授权成功：{result.NickName}");
         }
