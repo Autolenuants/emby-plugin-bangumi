@@ -101,7 +101,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 Name = Constants.ProviderName,
                 DisplayName = Constants.PluginName,
                 MenuIcon = "app_registration",
-                MenuSection = "advanced",
                 EnableInMainMenu = true,
                 EmbeddedResourcePath = $"{GetType().Namespace}.Configuration.ConfigPage.html"
             },
