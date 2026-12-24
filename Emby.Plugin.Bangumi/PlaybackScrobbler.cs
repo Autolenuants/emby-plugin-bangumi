@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Emby.Plugin.Bangumi.Configuration;
-using Emby.Plugin.Bangumi.Logging;
 using Emby.Plugin.Bangumi.Model;
 using Emby.Plugin.Bangumi.OAuth;
 using MediaBrowser.Controller.Entities;
