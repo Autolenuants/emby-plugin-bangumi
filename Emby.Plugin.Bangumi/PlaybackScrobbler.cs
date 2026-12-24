@@ -11,10 +11,12 @@ using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Controller.Session;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Globalization;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Querying;
+using MediaBrowser.Model.Session;
 using CollectionType = Emby.Plugin.Bangumi.Model.CollectionType;
 using User = MediaBrowser.Controller.Entities.User;
 
@@ -29,13 +31,15 @@ public class PlaybackScrobbler : IServerEntryPoint
     private readonly BangumiApi _api;
     private readonly ILocalizationManager _localizationManager;
     private readonly ILogger _log;
+    private readonly ISessionManager _sessionManager;
     private readonly OAuthStore _store;
     private readonly IUserDataManager _userDataManager;
 
-    public PlaybackScrobbler(IUserManager userManager, IUserDataManager userDataManager, ILocalizationManager localizationManager, OAuthStore store, BangumiApi api, ILogger log)
+    public PlaybackScrobbler(IUserManager userManager, IUserDataManager userDataManager, ILocalizationManager localizationManager, ISessionManager sessionManager, OAuthStore store, BangumiApi api, ILogger log)
     {
         _userDataManager = userDataManager;
         _localizationManager = localizationManager;
+        _sessionManager = sessionManager;
         _log = log;
         _store = store;
         _api = api;
@@ -179,14 +183,14 @@ public class PlaybackScrobbler : IServerEntryPoint
             }
 
         var isNsfw = ratingLevel != null && ratingLevel >= RatingNSFW;
-        if (isNsfw && Configuration.SkipNSFWPlaybackReport)
+        if (isNsfw && Configuration.NSFWReportMode == NSFWReportMode.Skip)
         {
             _log.Info($"item #{item.Name} has rating {ratingLevel} marked as NSFW, skipped");
             PluginLog.Write("打格子", $"跳过 NSFW 条目：{item.Name}");
             return;
         }
 
-        var markPrivate = isNsfw && Configuration.NSFWVisibility == NSFWCollectionVisibility.Private;
+        var markPrivate = isNsfw && Configuration.NSFWReportMode == NSFWReportMode.Private;
         var privateTag = markPrivate ? "，私密" : string.Empty;
 
         try
@@ -211,7 +215,9 @@ public class PlaybackScrobbler : IServerEntryPoint
             }
 
             _log.Info("report completed");
-            PluginLog.Write("打格子", $"同步成功：{item.Name} → {(played ? "看过" : "在看")}{privateTag}");
+            var okMsg = $"已同步：{item.Name} → {(played ? "看过" : "在看")}{privateTag}";
+            PluginLog.Write("打格子", okMsg);
+            await NotifyUserSessions(user, okMsg);
         }
         catch (Exception e)
         {
@@ -224,18 +230,24 @@ public class PlaybackScrobbler : IServerEntryPoint
 
                     _log.Info($"report episode #{episodeId} status {EpisodeCollectionType.Watched} to bangumi");
                     await _api.UpdateEpisodeStatus(_user.AccessToken, episodeId, played ? EpisodeCollectionType.Watched : EpisodeCollectionType.Default, CancellationToken.None);
-                    PluginLog.Write("打格子", $"同步成功：{item.Name} → 看过{privateTag}");
+                    var okMsg = $"已同步：{item.Name} → 看过{privateTag}";
+                    PluginLog.Write("打格子", okMsg);
+                    await NotifyUserSessions(user, okMsg);
                 }
                 catch (Exception e2)
                 {
                     _log.Error($"report playback status failed, err: {e2}");
-                    PluginLog.Write("打格子", $"同步失败：{item.Name}（{e2.Message}）", false);
+                    var failMsg = $"同步失败：{item.Name}（{e2.Message}）";
+                    PluginLog.Write("打格子", failMsg, false);
+                    await NotifyUserSessions(user, failMsg);
                 }
             }
             else
             {
                 _log.Error($"report playback status failed, err: {e}");
-                PluginLog.Write("打格子", $"同步失败：{item.Name}（{e.Message}）", false);
+                var failMsg = $"同步失败：{item.Name}（{e.Message}）";
+                PluginLog.Write("打格子", failMsg, false);
+                await NotifyUserSessions(user, failMsg);
             }
         }
 
@@ -257,6 +269,35 @@ public class PlaybackScrobbler : IServerEntryPoint
                         PluginLog.Write("打格子", $"整部已标记为看过：{item.Name}（条目 #{subjectId}{privateTag}）");
                     }
                 }
+            }
+        }
+    }
+
+    private async Task NotifyUserSessions(User user, string message)
+    {
+        if (!Configuration.NotifyClientOnPlaybackReport)
+            return;
+
+        var command = new MessageCommand
+        {
+            Header = "Bangumi",
+            Text = message,
+            TimeoutMs = 5000
+        };
+
+        var sessions = _sessionManager.Sessions
+            .Where(s => s.UserInternalId == user.InternalId && !string.IsNullOrEmpty(s.Id))
+            .ToList();
+
+        foreach (var session in sessions)
+        {
+            try
+            {
+                await _sessionManager.SendMessageCommand(session.Id, session.Id, command, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"send message command to session {session.Id} failed: {ex.Message}");
             }
         }
     }

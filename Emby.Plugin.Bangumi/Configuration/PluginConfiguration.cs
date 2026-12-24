@@ -20,13 +20,11 @@ public enum ArchiveUsageMode
     ArchiveOnly = 2
 }
 
-public enum NSFWCollectionVisibility
+public enum NSFWReportMode
 {
-    /// <summary>私密收藏。</summary>
-    Private = 0,
-
-    /// <summary>公开收藏。</summary>
-    Public = 1
+    Skip = 0,
+    Private = 1,
+    Public = 2
 }
 
 public class PluginConfiguration : BasePluginConfiguration
@@ -55,12 +53,12 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool ReportPlaybackStatusToBangumi { get; set; } = true;
 
-    public bool SkipNSFWPlaybackReport { get; set; } = true;
+    public NSFWReportMode NSFWReportMode { get; set; } = NSFWReportMode.Skip;
 
     /// <summary>
-    /// 未忽略 NSFW 内容时，同步到 Bangumi 的收藏可见性。默认私密。
+    /// 打格子同步完成或失败后，向用户当前活跃的 Emby 客户端会话推送消息提示。
     /// </summary>
-    public NSFWCollectionVisibility NSFWVisibility { get; set; } = NSFWCollectionVisibility.Private;
+    public bool NotifyClientOnPlaybackReport { get; set; } = true;
 
     public bool ReportManualStatusChangeToBangumi { get; set; } = false;
 
