@@ -182,11 +182,12 @@ public class PlaybackScrobbler : IServerEntryPoint
                 if (ratingLevel != null) break;
             }
 
+        var displayName = FormatItemName(item);
         var isNsfw = ratingLevel != null && ratingLevel >= RatingNSFW;
         if (isNsfw && Configuration.NSFWReportMode == NSFWReportMode.Skip)
         {
             _log.Info($"item #{item.Name} has rating {ratingLevel} marked as NSFW, skipped");
-            PluginLog.Write("打格子", $"跳过 NSFW 条目：{item.Name}");
+            PluginLog.Write("打格子", $"跳过 NSFW 条目：{displayName}");
             return;
         }
 
@@ -215,7 +216,7 @@ public class PlaybackScrobbler : IServerEntryPoint
             }
 
             _log.Info("report completed");
-            var okMsg = $"已同步：{item.Name} → {(played ? "看过" : "在看")}{privateTag}";
+            var okMsg = $"已同步：{displayName} → {(played ? "看过" : "在看")}{privateTag}";
             PluginLog.Write("打格子", okMsg);
             await NotifyUserSessions(user, okMsg);
         }
@@ -230,14 +231,14 @@ public class PlaybackScrobbler : IServerEntryPoint
 
                     _log.Info($"report episode #{episodeId} status {EpisodeCollectionType.Watched} to bangumi");
                     await _api.UpdateEpisodeStatus(_user.AccessToken, episodeId, played ? EpisodeCollectionType.Watched : EpisodeCollectionType.Default, CancellationToken.None);
-                    var okMsg = $"已同步：{item.Name} → 看过{privateTag}";
+                    var okMsg = $"已同步：{displayName} → 看过{privateTag}";
                     PluginLog.Write("打格子", okMsg);
                     await NotifyUserSessions(user, okMsg);
                 }
                 catch (Exception e2)
                 {
                     _log.Error($"report playback status failed, err: {e2}");
-                    var failMsg = $"同步失败：{item.Name}（{e2.Message}）";
+                    var failMsg = $"同步失败：{displayName}（{e2.Message}）";
                     PluginLog.Write("打格子", failMsg, false);
                     await NotifyUserSessions(user, failMsg);
                 }
@@ -245,7 +246,7 @@ public class PlaybackScrobbler : IServerEntryPoint
             else
             {
                 _log.Error($"report playback status failed, err: {e}");
-                var failMsg = $"同步失败：{item.Name}（{e.Message}）";
+                var failMsg = $"同步失败：{displayName}（{e.Message}）";
                 PluginLog.Write("打格子", failMsg, false);
                 await NotifyUserSessions(user, failMsg);
             }
@@ -266,11 +267,30 @@ public class PlaybackScrobbler : IServerEntryPoint
                     {
                         _log.Info($"report subject #{subjectId} status {CollectionType.Watched} to bangumi");
                         await _api.UpdateCollectionStatus(_user.AccessToken, subjectId, CollectionType.Watched, CancellationToken.None, markPrivate);
-                        PluginLog.Write("打格子", $"整部已标记为看过：{item.Name}（条目 #{subjectId}{privateTag}）");
+                        PluginLog.Write("打格子", $"整部已标记为看过：{displayName}（条目 #{subjectId}{privateTag}）");
                     }
                 }
             }
         }
+    }
+
+    private static string FormatItemName(BaseItem item)
+    {
+        if (item is MediaBrowser.Controller.Entities.TV.Episode ep)
+        {
+            var seriesName = !string.IsNullOrWhiteSpace(ep.SeriesName)
+                ? ep.SeriesName
+                : ep.GetParent()?.GetParent()?.Name;
+            if (!string.IsNullOrWhiteSpace(seriesName) && ep.IndexNumber.HasValue)
+            {
+                var season = ep.ParentIndexNumber ?? 1;
+                return $"{seriesName} S{season:D2}E{ep.IndexNumber.Value:D2}";
+            }
+            if (!string.IsNullOrWhiteSpace(seriesName))
+                return $"{seriesName} - {ep.Name}";
+        }
+
+        return item.Name;
     }
 
     private async Task NotifyUserSessions(User user, string message)
